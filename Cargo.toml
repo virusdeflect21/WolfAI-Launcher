@@ -1,0 +1,12 @@
+[package]
+name = "wolfai-launcher"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "A local launcher for WolfAI and user-provided Wolfenstein 3D WL6 files"
+license = "GPL-2.0-only"
+
+[dependencies]
+getrandom = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "asset_fingerprint": "18c7273011df1e2623e7e078ae6b11e87f5afcdcdcb5dc58eaa98d840e22dd5e",
+  "checkpoint_sha256_family": "e15b96dbaf6c5e40af04fae2525bcb9c4a1525996287ab79c7e5e2c015c0a6ee",
+  "episode": 1,
+  "floor": 1,
+  "difficulty": 0,
+  "edition": "wl1",
+  "seeds_requested": [
+    153
+  ],
+  "step_limit": 2000,
+  "completed": true,
+  "runs": [
+    {
+      "clear": true,
+      "seed": 153,
+      "episode": 1,
+      "floor": 1,
+      "difficulty": 0,
+      "ticks": 3124,
+      "seconds": 44.6286,
+      "steps": 781,
+      "status": 1,
+      "hp": 74,
+      "wall_seconds": 6.181
+    }
+  ],
+  "clears": 1
+}

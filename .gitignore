@@ -1,0 +1,13 @@
+target/
+release/
+__pycache__/
+*.pyc
+*.WL1
+*.wl1
+*.WL6
+*.wl6
+*.SOD
+*.sod
+assets/
+*.log
+*.cfg

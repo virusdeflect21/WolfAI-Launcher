@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WolfAI Launcher</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="mark" aria-hidden="true">W</div>
+    <div><span class="eyebrow">WOLFENSTEIN 3D · LOCAL LAUNCHER</span><h1>WolfAI Launcher</h1></div>
+    <span class="badge" id="state"><span class="dot"></span><span id="state-label">Connecting</span></span>
+  </header>
+  <p class="intro">Play the original game or watch WolfAI take the controls.</p>
+  <p class="note" id="platform">Runs locally. Point the launcher at your own Wolfenstein 3D data.</p>
+  <section class="panel" aria-labelledby="data-title">
+    <div class="section-head"><span class="step">01</span><h2>Game data</h2></div>
+    <label for="folder">Folder containing all eight <code>.WL6</code> files</label>
+    <div class="row">
+      <input id="folder" placeholder="Paste or browse to the folder" autocomplete="off" spellcheck="false">
+      <button type="button" id="browse" class="secondary">Browse</button>
+      <button type="button" id="validate" class="secondary">Check folder</button>
+    </div>
+    <p class="small" id="folder-status">No game files are bundled or downloaded.</p>
+  </section>
+  <section class="panel" aria-labelledby="session-title">
+    <div class="section-head"><span class="step">02</span><h2>Session settings</h2></div>
+    <div class="mode-row">
+      <div><h3 id="ai-heading">WolfAI</h3><p class="small" id="mode-description">Watch the bundled model play from pixels.</p></div>
+      <label class="switch"><input id="ai" type="checkbox" checked aria-labelledby="ai-heading"><span aria-hidden="true"></span></label>
+    </div>
+    <div class="fields">
+      <div><label for="seed">Seed</label><div class="row"><input id="seed" type="number" min="0" max="2147483647" value="0"><button type="button" id="random" class="secondary" title="Randomize the seed" aria-label="Randomize the seed">↻</button></div></div>
+      <div><label for="episode">Episode</label><select id="episode"><option value="1">1 · Castle Wolfenstein</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></div>
+      <div><label for="floor">Floor</label><select id="floor"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></div>
+      <div><label for="difficulty">Difficulty</label><select id="difficulty"><option value="0">Easiest</option><option value="1">Easy</option><option value="2">Normal</option><option value="3">Hard</option></select></div>
+      <div><label for="pace">Spectator pace</label><select id="pace"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+    </div>
+    <div class="experiment">
+      <div><label for="model">Model override <span class="muted">(optional)</span></label><input id="model" placeholder="Blank = bundled model" autocomplete="off" spellcheck="false"></div>
+      <div><label for="benchmark_count">Benchmark runs</label><select id="benchmark_count"><option value="12">12 runs</option><option value="36">36 runs</option></select></div>
+    </div>
+    <p class="small">The seed and settings apply at the start of a new session. WolfAI is experimental, especially outside Episode 1.</p>
+  </section>
+  <section class="panel actions" aria-labelledby="controls-title">
+    <div class="section-head"><span class="step">03</span><h2>Game controls</h2></div>
+    <div class="row wrap">
+      <button type="button" id="start" class="primary">Watch WolfAI</button>
+      <button type="button" id="benchmark" class="secondary">Benchmark</button>
+      <button type="button" id="stop" class="secondary" disabled>Stop</button>
+      <button type="button" id="setup" class="secondary">Set up backend</button>
+      <button type="button" id="quit" class="quiet">Quit launcher</button>
+    </div>
+    <p id="feedback" class="feedback" role="status" aria-live="polite">Connecting to launcher…</p>
+    <details id="logs-panel"><summary>Activity log</summary><pre id="logs">No sessions yet.</pre></details>
+  </section>
+  <footer>WolfAI Navigation · No game files included · Local control only</footer>
+</main>
+</body></html>

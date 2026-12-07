@@ -1,0 +1,314 @@
+diff --git a/src/SODFlag.cpp b/src/SODFlag.cpp
+index d4dd2a0..9804fdb 100644
+--- a/src/SODFlag.cpp
++++ b/src/SODFlag.cpp
+@@ -22,6 +22,9 @@
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+ #include "wl_def.h"
++#include "Config.h"
++#include "id_ca.h"
++#include "wl_main.h"
+ #include "FileSystem.h"
+ #include "i_system.h"
+ #include "SODFlag.h"
+@@ -33,6 +36,25 @@ const char SPEAR::wolftitle[] = "Automatic Wolfenstein 3D";
+ const char SPEAR::speartitle[] = "Automatic Spear of Destiny";
+ Boolean8 SPEAR::flag;
+ 
++unsigned int SPEAR::g(unsigned int value)
++{
++    const unsigned int n=gfxvmap[value][flag];
++    if (flag || cfg_extension!="WL1" || !getenv("WOLFAI_CAPTURE")) return n;
++    switch (value) {
++        case NUMCHUNKS: return 156;
++        case NUMPICS: return 144;
++        case NUMEXTERNS: return 8;
++        case STARTPICM: case STARTSPRITES: case STARTTILE8: return 147;
++        case STARTTILE8M: case STARTTILE16: case STARTTILE16M:
++        case STARTTILE32: case STARTTILE32M: case STARTEXTERNS: return 148;
++        case CONTROLS_LUMP_START: case CONTROLS_LUMP_END:
++        case LATCHPICS_LUMP_START: case LATCHPICS_LUMP_END:
++        case LEVELEND_LUMP_START: case LEVELEND_LUMP_END: return n+12;
++    }
++    if (value<=TITLEPIC && n>=10 && n<=134) return n+12;
++    return n;
++}
++
+ //
+ // SODFlag::gfxvmap
+ //
+diff --git a/src/SODFlag.h b/src/SODFlag.h
+index 9ffe1f3..c28db07 100644
+--- a/src/SODFlag.h
++++ b/src/SODFlag.h
+@@ -41,7 +41,7 @@ namespace SPEAR
+ 	extern const char speartitle[], wolftitle[];
+ 
+     void Initialize(const std::string &basePath);
+-    inline static unsigned int g(unsigned int value)  {return gfxvmap[value][flag];}
++    unsigned int g(unsigned int value);
+ 	inline static unsigned int sp(unsigned int value) { return sprmap[value][flag]; }
+ 	inline static unsigned int sd(unsigned int value) { return soundmap[value][flag]; }
+ 	inline static const char *FullTitle() { return flag ? speartitle : wolftitle; }
+diff --git a/src/i_video.cpp b/src/i_video.cpp
+index a28074c..603792c 100644
+--- a/src/i_video.cpp
++++ b/src/i_video.cpp
+@@ -369,8 +369,19 @@ void I_UpdateDirect()
+ #endif
+ }
+ 
++void WolfAIFrame(unsigned char *out)
++{
++    const auto *pixels = static_cast<const uint8_t*>(vid_screenBuffer->pixels);
++    for (int y=0; y<96; ++y)
++        for (int x=0; x<96; ++x) {
++            const auto &c=vid_curpal[pixels[(y*vid_screenBuffer->h/96)*vid_screenBuffer->pitch+x*vid_screenBuffer->w/96]];
++            *out++=c.r; *out++=c.g; *out++=c.b;
++        }
++}
++
+ void I_UpdateScreen()
+ {
++    if (getenv("WOLFAI_CAPTURE")) return;
+ #ifdef USE_SDL1_2
+     SDL_BlitSurface(vid_screenBuffer, NULL, vid_screen, NULL);
+ 	SDL_Flip(vid_screen);
+diff --git a/src/id_ca.cpp b/src/id_ca.cpp
+index 23120ea..3259d95 100644
+--- a/src/id_ca.cpp
++++ b/src/id_ca.cpp
+@@ -419,7 +419,7 @@ void GraphicLoader::loadFromFile(const char *vgadict, const char *vgahead,
+    if(SPEAR::flag)
+       expectedsize = lengthof(m_grstarts_sod) - menu_missingep;
+    else
+-      expectedsize = lengthof(m_grstarts_wl6) - menu_missingep;
++      expectedsize = (getenv("WOLFAI_CAPTURE") && cfg_extension=="WL1" ? 157 : NUMCHUNKS_wl6 + 1 - menu_missingep);
+    
+    if(!cfg_ignorenumchunks && headersize / 3 != (long) expectedsize)	// IOANCH 20130116: changed name
+       throw Exception((PString("AutoWolf was not compiled for these data files:\n")<<vgahead<<
+@@ -444,7 +444,7 @@ void GraphicLoader::loadFromFile(const char *vgadict, const char *vgahead,
+    }
+    else
+    {
+-      byte data[lengthof(m_grstarts_wl6) * 3];
++      byte data[lengthof(m_grstarts_wl6) * 3]={};
+       dfile.read(data, sizeof(data));
+       dfile.Close();
+       
+diff --git a/src/id_ca.h b/src/id_ca.h
+index 98bf7a5..4369c89 100644
+--- a/src/id_ca.h
++++ b/src/id_ca.h
+@@ -135,9 +135,9 @@ private:
+    InBuffer m_filebuf;
+ //   FILE *m_file;
+    huffnode m_grhuffman[255];
+-   int32_t  m_grstarts_wl6[NUMCHUNKS_wl6 + 1];
++   int32_t  m_grstarts_wl6[157];
+    int32_t  m_grstarts_sod[NUMCHUNKS_sod + 1];
+-   pictabletype m_pictable[NUMPICS_wl6 > NUMPICS_sod ? NUMPICS_wl6 : NUMPICS_sod];
++   pictabletype m_pictable[144 > NUMPICS_sod ? 144 : NUMPICS_sod];
+    bool m_pictableloaded;
+    byte *m_grsegs[NUMCHUNKS_sod > NUMCHUNKS_wl6 ? NUMCHUNKS_sod : NUMCHUNKS_wl6];
+    
+diff --git a/src/id_us.h b/src/id_us.h
+index 89d8cde..43834bb 100644
+--- a/src/id_us.h
++++ b/src/id_us.h
+@@ -57,6 +57,7 @@ class LegacyRandomGenerator
+    int m_index;
+ public:
+    void initialize(bool randomize);
++   void setIndex(int index) { m_index=index & 255; }
+    int operator() ();
+ };
+ extern LegacyRandomGenerator wolfRnd;
+diff --git a/src/ioan_bot.cpp b/src/ioan_bot.cpp
+index 952b89c..bdd7cb6 100644
+--- a/src/ioan_bot.cpp
++++ b/src/ioan_bot.cpp
+@@ -65,7 +65,8 @@ void BotMan::MapInit()
+ 	panic = false;
+ 	int i, j;
+    
+-   botRnd.initialize((unsigned)time(NULL));  // needs to be truly random
++   const char *seed=getenv("WOLFAI_SEED");
++   botRnd.initialize(seed ? (unsigned)atoi(seed)+1 : (unsigned)time(NULL));
+ 	
+     mapExploration.Reset();
+ 
+@@ -202,6 +203,7 @@ void BotMan::MoodBox::SetMood(unsigned inMood)
+ // Same as C++11 minstd_rand
+ void BotMan::SetMood()
+ {
++   if (const char *mood=getenv("WOLFAI_MOOD")) { moodBox.SetMood(atoi(mood)); return; }
+     // seconds
+ //    time_t day = time(NULL) / 60 / 60 / 24;
+    RandomGenerator dayRnd;
+diff --git a/src/wl_game.cpp b/src/wl_game.cpp
+index 1329381..fc7e95d 100644
+--- a/src/wl_game.cpp
++++ b/src/wl_game.cpp
+@@ -721,6 +721,7 @@ void SetupGameLevel ()
+ // load the level
+ //
+    // IOANCH: use C++ construct
++   if (const char *seed=getenv("WOLFAI_SEED")) wolfRnd.setIndex(atoi(seed));
+    mapSegs.cacheMap(gamestate.mapon + 10 * gamestate.episode, gamestate.episode);
+ 
+ #ifdef USE_FEATUREFLAGS
+@@ -853,6 +854,7 @@ void SetupGameLevel ()
+ //
+    audioSegs.loadAllSounds(sd_soundMode);
+ 
++    if (getenv("WOLFAI_CAPTURE")) { bot.SetPushList({}); return; }
+     // IOANCH: try to solve secret puzzle here
+    std::shared_ptr<SecretSolver> ssolver(new SecretSolver);
+    ssolver->GetLevelData();
+diff --git a/src/wl_main.cpp b/src/wl_main.cpp
+index 286f06e..4ab3a2d 100644
+--- a/src/wl_main.cpp
++++ b/src/wl_main.cpp
+@@ -335,6 +335,7 @@ if(pfile->hasProperty(#name, Property::Int32)) \
+    MainMenu[6].active=1;
+    MainItems.curpos=0;
+ 
++   if (getenv("WOLFAI_CAPTURE")) { sm=smm_Off; sd=sdm_Off; sds=sds_Off; }
+    SD_SetMusicMode (sm);
+    SD_SetSoundMode (sd);
+    SD_SetDigiDevice (sds);
+@@ -1217,7 +1218,7 @@ static void InitGame()
+ //
+ // build some tables
+ //
+-    main_InitDigiMap ();
++    if (!getenv("WOLFAI_CAPTURE")) main_InitDigiMap ();
+ 
+     main_ReadConfig ();
+ 
+@@ -1472,6 +1473,7 @@ static void DemoLoop()
+ //
+     if (!restoreInstance && cfg_tedlevel != -1)
+     {
++        if (getenv("WOLFAI_CAPTURE")) main_NewViewSize(15);
+        cfg_nowait = true;
+         EnableEndGameMenuItem();
+         NewGame(cfg_difficulty,0);
+diff --git a/src/wl_play.cpp b/src/wl_play.cpp
+index 2b40c48..68fe8f2 100644
+--- a/src/wl_play.cpp
++++ b/src/wl_play.cpp
+@@ -25,7 +25,14 @@
+ 
+ // WL_PLAY.C
+ 
++#include <cstdio>
++#ifndef _WIN32
++#include <unistd.h>
++#endif
++#include <cstdlib>
++#include <cstdint>
+ #include <functional>
++extern void WolfAIFrame(unsigned char *out);
+ #include <future>
+ #include <queue>
+ #include "wl_def.h"
+@@ -493,7 +500,8 @@ void PollControls ()
+ //
+ // get timing info for last frame
+ //
+-    if (demoplayback || demorecord)   // demo recording and playback needs to be constant
++    if (getenv("WOLFAI_CAPTURE")) tics=4;
++    else if (demoplayback || demorecord)   // demo recording and playback needs to be constant
+     {
+         // wait up to DEMOTICS Wolf tics
+         uint32_t curtime = I_GetTicks();
+@@ -1389,6 +1397,26 @@ void PlayLoop ()
+     if (demoplayback)
+         myInput.startAck ();
+ 	
++    FILE *wolfai_capture=nullptr;
++    unsigned char wolfai_frame[96*96*3];
++    int wolfai_step=0;
++    FILE *wolfai_rx=nullptr, *wolfai_tx=nullptr;
++    const char *cap_limit=getenv("WOLFAI_LIMIT");
++    const int wolfai_limit=cap_limit ? atoi(cap_limit) : 2400;
++#ifndef _WIN32
++    if (const char *fd=getenv("WOLFAI_CHANNEL")) {
++        wolfai_rx=fdopen(dup(atoi(fd)),"rb");
++        wolfai_tx=fdopen(dup(atoi(fd)),"wb");
++        if (!wolfai_rx || !wolfai_tx || !getenv("WOLFAI_CAPTURE")) std::exit(4);
++    }
++#endif
++    if (const char *capture=getenv("WOLFAI_CAPTURE")) {
++        wolfai_capture=fopen(capture,"wb");
++        if (!wolfai_capture) std::exit(2);
++        fizzlein=false;
++        ThreeDRefresh();
++    }
++
+     do
+     {
+ #ifndef USE_SDL1_2
+@@ -1399,7 +1427,33 @@ void PlayLoop ()
+         }
+ #endif
+         
++        if (wolfai_capture) WolfAIFrame(wolfai_frame);
+         PollControls ();
++        int32_t info[9]={};
++        if (wolfai_capture) {
++            info[0]=controlx; info[1]=controly;
++            for (int b=0; b<NUMBUTTONS; ++b) if (buttonstate[b]) info[2]|=1<<b;
++            info[3]=gamestate.episode; info[4]=gamestate.mapon; info[5]=gamestate.difficulty;
++            if (wolfai_tx) {
++                info[7]=gamestate.TimeCount; info[8]=gamestate.health;
++                if (fwrite(info,sizeof(info),1,wolfai_tx)!=1 ||
++                    fwrite(wolfai_frame,sizeof(wolfai_frame),1,wolfai_tx)!=1 || fflush(wolfai_tx))
++                    std::exit(5);
++                int32_t reply[3];
++                if (fread(reply,sizeof(reply),1,wolfai_rx)!=1) std::exit(6);
++                // Mask -1 leaves the teacher's command unchanged during intervention/recording.
++                if (reply[2]!=-1) {
++                    if (reply[2]<0 || reply[2]>=1<<NUMBUTTONS ||
++                        reply[0]<-400 || reply[0]>400 || reply[1]<-400 || reply[1]>400)
++                        std::exit(7);
++                    controlx=reply[0]; controly=reply[1];
++                    for (int b=0; b<NUMBUTTONS; ++b) buttonstate[b]=(reply[2]>>b)&1;
++                }
++                info[0]=controlx; info[1]=controly;
++                info[2]=0;
++                for (int b=0; b<NUMBUTTONS; ++b) if (buttonstate[b]) info[2]|=1<<b;
++            }
++        }
+ 
+ 		// Execute pending thread-resulted commands on main thread.
+ 		ExecutePostCommands();
+@@ -1438,6 +1492,25 @@ void PlayLoop ()
+         }
+ 
+         gamestate.TimeCount += tics;
++        if (wolfai_capture) {
++            info[6]=static_cast<int32_t>(playstate); info[7]=gamestate.TimeCount;
++            info[8]=gamestate.health;
++            if (fwrite(info,sizeof(info),1,wolfai_capture)!=1 ||
++                fwrite(wolfai_frame,sizeof(wolfai_frame),1,wolfai_capture)!=1)
++                std::exit(3);
++            if (playstate || ++wolfai_step>=wolfai_limit) {
++                if (wolfai_tx) {
++                    // A negative status means timeout, distinct from game terminal states.
++                    if (!info[6]) info[6]=-1;
++                    WolfAIFrame(wolfai_frame);
++                    if (fwrite(info,sizeof(info),1,wolfai_tx)!=1 ||
++                        fwrite(wolfai_frame,sizeof(wolfai_frame),1,wolfai_tx)!=1 || fflush(wolfai_tx))
++                        std::exit(5);
++                }
++                if (fclose(wolfai_capture)) std::exit(3);
++                std::exit(0);
++            }
++        }
+ 
+         UpdateSoundLoc ();      // JAB
+         if (vid_screenfaded)

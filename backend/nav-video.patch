@@ -1,0 +1,27 @@
+--- a/src/i_video.cpp
++++ b/src/i_video.cpp
+@@ -369,9 +369,24 @@
+ #endif
+ }
+ 
++#include <cstdio>
++#include <cstdlib>
+ void WolfAIFrame(unsigned char *out)
+ {
+     const auto *pixels = static_cast<const uint8_t*>(vid_screenBuffer->pixels);
++    // Optional lossless gameplay capture. Never read by the policy.
++    static const char *capturePath=std::getenv("WOLFAI_NATIVE_RGB");
++    static FILE *native=capturePath ? std::fopen(capturePath,"wb") : nullptr;
++    if (capturePath && !native) std::exit(8);
++    if (native) {
++        unsigned char full[320*200*3], *q=full;
++        for (int y=0;y<200;++y) for (int x=0;x<320;++x) {
++            const auto &c=vid_curpal[pixels[(y*vid_screenBuffer->h/200)*vid_screenBuffer->pitch+x*vid_screenBuffer->w/320]];
++            *q++=c.r; *q++=c.g; *q++=c.b;
++        }
++        if (std::fwrite(full,sizeof(full),1,native)!=1 || std::fflush(native)) std::exit(8);
++    }
++
+     for (int y=0; y<96; ++y)
+         for (int x=0; x<96; ++x) {
+             const auto &c=vid_curpal[pixels[(y*vid_screenBuffer->h/96)*vid_screenBuffer->pitch+x*vid_screenBuffer->w/96]];
